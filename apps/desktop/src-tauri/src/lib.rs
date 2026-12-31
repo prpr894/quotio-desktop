@@ -3,6 +3,7 @@ use std::sync::{
     Arc, Mutex, MutexGuard,
 };
 
+use quotio_core::usage_store::UsageStore;
 use quotio_core::{
     management::{ManagementApiClient, ManagementApiError},
     AppCore,
@@ -28,6 +29,8 @@ mod updater;
 
 struct DesktopState {
     core: Arc<Mutex<AppCore>>,
+    // 用量查询直接走这个句柄,不占 core 锁(它可能正被耗时的状态刷新持有)。
+    usage_store: Arc<UsageStore>,
     tunnel: Mutex<TunnelRuntime>,
     shutdown_started: AtomicBool,
 }
@@ -757,48 +760,59 @@ async fn drain_request_logs(state: State<'_, DesktopState>) -> Result<AppState, 
     Ok(core.app_state())
 }
 
+/// 用量类只读查询放到 blocking 线程:同步命令跑在主线程,查询一慢窗口就拖不动。
+async fn read_usage<T: Send + 'static>(
+    state: State<'_, DesktopState>,
+    query: impl FnOnce(&UsageStore) -> T + Send + 'static,
+) -> Result<T, String> {
+    let store = Arc::clone(&state.usage_store);
+    tauri::async_runtime::spawn_blocking(move || query(&store))
+        .await
+        .map_err(|error| format!("读取用量数据任务异常：{error}"))
+}
+
 #[tauri::command]
-fn query_usage_stats(
+async fn query_usage_stats(
     query: UsageQuery,
     state: State<'_, DesktopState>,
 ) -> Result<UsageAggregate, String> {
-    let core = lock_core(&state.core);
-    Ok(core.query_usage_stats(&query))
+    read_usage(state, move |store| store.query_stats(&query)).await
 }
 
 #[tauri::command]
-fn query_account_summary(
+async fn query_account_summary(
     query: UsageQuery,
     state: State<'_, DesktopState>,
 ) -> Result<Vec<AccountSummaryRow>, String> {
-    let core = lock_core(&state.core);
-    Ok(core.query_account_summary(&query))
+    read_usage(state, move |store| store.account_summary(&query)).await
 }
 
 #[tauri::command]
-fn query_usage_timeseries(
+async fn query_usage_timeseries(
     query: UsageQuery,
     bucket: UsageChartBucket,
     state: State<'_, DesktopState>,
 ) -> Result<Vec<UsageTimeSeriesPoint>, String> {
-    let core = lock_core(&state.core);
-    Ok(core.query_usage_timeseries(&query, bucket))
+    read_usage(state, move |store| store.usage_timeseries(&query, bucket)).await
 }
 
 #[tauri::command]
-fn query_usage_model_breakdown(
+async fn query_usage_model_breakdown(
     query: UsageQuery,
     limit: Option<usize>,
     state: State<'_, DesktopState>,
 ) -> Result<Vec<UsageModelBreakdownRow>, String> {
-    let core = lock_core(&state.core);
-    Ok(core.query_usage_model_breakdown(&query, limit.unwrap_or(10)))
+    read_usage(state, move |store| {
+        store.model_breakdown(&query, limit.unwrap_or(10))
+    })
+    .await
 }
 
 #[tauri::command]
-fn list_usage_filter_options(state: State<'_, DesktopState>) -> Result<UsageFilterOptions, String> {
-    let core = lock_core(&state.core);
-    Ok(core.usage_filter_options())
+async fn list_usage_filter_options(
+    state: State<'_, DesktopState>,
+) -> Result<UsageFilterOptions, String> {
+    read_usage(state, |store| store.filter_options()).await
 }
 
 #[tauri::command]
@@ -810,9 +824,8 @@ fn query_account_auth_health(
 }
 
 #[tauri::command]
-fn get_model_prices(state: State<'_, DesktopState>) -> Result<Vec<ModelPrice>, String> {
-    let core = lock_core(&state.core);
-    Ok(core.model_prices())
+async fn get_model_prices(state: State<'_, DesktopState>) -> Result<Vec<ModelPrice>, String> {
+    read_usage(state, |store| store.model_prices()).await
 }
 
 #[tauri::command]
@@ -1860,8 +1873,11 @@ pub fn run() {
             // Keep AppCore construction inside application setup. Plugins are set up first, so
             // the single-instance plugin has already exited a duplicate process before startup
             // recovery can reconcile markers or roll back a Prepared Codex launch transaction.
+            let core = AppCore::default();
+            let usage_store = core.usage_store();
             app.manage(DesktopState {
-                core: Arc::new(Mutex::new(AppCore::default())),
+                core: Arc::new(Mutex::new(core)),
+                usage_store,
                 tunnel: Mutex::new(TunnelRuntime::default()),
                 shutdown_started: AtomicBool::new(false),
             });
