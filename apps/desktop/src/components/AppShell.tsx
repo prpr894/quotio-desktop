@@ -240,10 +240,11 @@ export function AppShell(props: AppShellProps) {
     }
     if (saved === "quit") return doQuit();
     if (saved === "tray") return minimizeToTray();
+    if (saved === "hide") return hideToTray();
     setCloseDialog(true);
   }
 
-  function chooseClose(choice: "quit" | "tray") {
+  function chooseClose(choice: "quit" | "tray" | "hide") {
     if (rememberClose) {
       try {
         localStorage.setItem("quotio.closeAction", choice);
@@ -252,7 +253,9 @@ export function AppShell(props: AppShellProps) {
       }
     }
     setCloseDialog(false);
-    if (choice === "tray") {
+    if (choice === "hide") {
+      void hideToTray();
+    } else if (choice === "tray") {
       void minimizeToTray();
     } else {
       doQuit();
@@ -283,6 +286,14 @@ export function AppShell(props: AppShellProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 只隐藏主窗口,不拉起桌面悬浮窗。
+  async function hideToTray() {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().hide();
+  }
+
+  // 存储值 "tray" 对应「使用悬浮窗」,沿用旧值以保留用户已记住的选择。
   async function minimizeToTray() {
     if (!("__TAURI_INTERNALS__" in window)) return;
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -424,6 +435,9 @@ export function AppShell(props: AppShellProps) {
                 {t("close.cancel", "取消")}
               </button>
               <button type="button" className="secondary-action" onClick={() => chooseClose("tray")}>
+                {t("close.float", "使用悬浮窗")}
+              </button>
+              <button type="button" className="secondary-action" onClick={() => chooseClose("hide")}>
                 {t("close.tray", "最小化到托盘")}
               </button>
               <button type="button" className="danger-action" onClick={() => chooseClose("quit")}>

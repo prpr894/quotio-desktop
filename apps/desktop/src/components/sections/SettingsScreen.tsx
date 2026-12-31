@@ -301,7 +301,8 @@ export function SettingsScreen({
                 value={closeAction}
                 options={[
                   { value: "ask", label: t("settings.winActionAsk", "每次询问") },
-                  { value: "tray", label: t("settings.closeToTray", "最小化到托盘") },
+                  { value: "tray", label: t("settings.closeToFloat", "使用悬浮窗") },
+                  { value: "hide", label: t("settings.closeToTray", "最小化到托盘") },
                   { value: "quit", label: t("settings.closeToQuit", "直接退出") },
                 ]}
                 onChange={(value) => setWinAction("quotio.closeAction", value, setCloseAction)}
