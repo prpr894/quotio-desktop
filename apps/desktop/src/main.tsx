@@ -2,10 +2,15 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import MenuBarPanel from "./MenuBarPanel";
+import { usesNativeTitlebar } from "./lib/platform";
 
 const isMenuBar =
   window.location.hash.replace(/^#/, "") === "menubar" ||
   new URLSearchParams(window.location.search).get("view") === "menubar";
+
+if (!isMenuBar && usesNativeTitlebar) {
+  document.documentElement.dataset.titlebar = "native";
+}
 
 // The main window starts hidden (tauri.conf `visible: false`) so a transparent
 // window never flashes white during WebView2 init. Reveal it once the boot

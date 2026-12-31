@@ -6318,6 +6318,15 @@ body,
   align-self: stretch;
 }
 
+/* 原生标题栏(Windows):系统负责圆角、拖动和窗口按钮。 */
+:root[data-titlebar="native"] .app-shell {
+  border-radius: 0;
+}
+
+:root[data-titlebar="native"] .app-shell .sidebar-titlebar {
+  display: none;
+}
+
 /* ===== Tray menu-bar quota panel ===== */
 /* Override body min-size so the 280px menubar window isn't forced wider */
 body:has(.menubar-root) {

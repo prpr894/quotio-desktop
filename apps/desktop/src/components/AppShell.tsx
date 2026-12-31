@@ -29,6 +29,7 @@ import { SettingsScreen } from "./sections/SettingsScreen";
 import { ProxyInstabilityBanner } from "./ProxyInstabilityBanner";
 import { UpdateDialog } from "./UpdateDialog";
 import { useUpdater } from "../state/useUpdater";
+import { usesNativeTitlebar } from "../lib/platform";
 
 type AppShellProps = {
   appState: AppState;
@@ -257,6 +258,30 @@ export function AppShell(props: AppShellProps) {
       doQuit();
     }
   }
+
+  // 原生标题栏的关闭按钮(以及 Alt+F4、任务栏「关闭窗口」)走同一套退出/收托盘逻辑。
+  useEffect(() => {
+    if (!usesNativeTitlebar) return;
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/window").then(async ({ getCurrentWindow }) => {
+      const appWindow = getCurrentWindow();
+      const stop = await appWindow.onCloseRequested(async (event) => {
+        event.preventDefault();
+        // 从任务栏关闭时窗口可能处于最小化,先还原,确认框才看得见。
+        if (await appWindow.isMinimized()) await appWindow.unminimize();
+        await requestClose();
+      });
+      if (disposed) stop();
+      else unlisten = stop;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+    // requestClose 只用到 setState 和 localStorage,首次渲染的闭包即可。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function minimizeToTray() {
     if (!("__TAURI_INTERNALS__" in window)) return;

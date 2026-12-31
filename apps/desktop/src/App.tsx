@@ -6,6 +6,7 @@ import "./components/rose-theme.css";
 import "./components/about-rose.css";
 import { AppShell } from "./components/AppShell";
 import { I18nProvider, resolveLocale } from "./i18n";
+import { usesNativeTitlebar } from "./lib/platform";
 import { applyTheme, resolveEffectiveTheme } from "./lib/theme";
 import { useAppState } from "./state/useAppState";
 
@@ -39,6 +40,13 @@ function App() {
       applyTheme(root, resolveEffectiveTheme(theme, media.matches));
     };
     syncTheme();
+    if (usesNativeTitlebar) {
+      // 让系统标题栏跟随应用主题;null = 跟随系统,rose 是浅色主题。
+      const windowTheme = theme === "system" ? null : theme === "dark" ? "dark" : "light";
+      void import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
+        getCurrentWindow().setTheme(windowTheme).catch(() => {}),
+      );
+    }
     if (theme !== "system") return;
     media.addEventListener("change", syncTheme);
     return () => media.removeEventListener("change", syncTheme);
@@ -49,7 +57,7 @@ function App() {
   // 按钮 / 输入框 / 下拉 / 滑块 / 可编辑 / 链接、以及标了 .no-window-drag 的区域排除
   //(这些长按另有用途)。仅 Tauri 环境生效。
   useEffect(() => {
-    if (!("__TAURI_INTERNALS__" in window)) return;
+    if (!("__TAURI_INTERNALS__" in window) || usesNativeTitlebar) return;
     const HOLD_MS = 260;
     const NO_DRAG =
       "button, [role='button'], input, textarea, select, [contenteditable], [contenteditable=''], [role='slider'], a[href], .no-window-drag";

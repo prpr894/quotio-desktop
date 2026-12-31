@@ -4,6 +4,7 @@ import { Switch } from "../Switch";
 import { Select } from "../Select";
 import { useT } from "../../i18n";
 import { invoke } from "../../lib/tauri";
+import { usesNativeTitlebar } from "../../lib/platform";
 import { isHideSensitiveEnabled, setHideSensitiveEnabled } from "../../lib/format";
 import { TunnelCard, WarmupCard } from "../TunnelCard";
 import "./settings.css";
@@ -306,6 +307,8 @@ export function SettingsScreen({
                 onChange={(value) => setWinAction("quotio.closeAction", value, setCloseAction)}
               />
             </div>
+            {/* 原生标题栏的最小化按钮由系统处理,无法拦截。 */}
+            {usesNativeTitlebar ? null : (
             <div className="sr-row">
               <div className="sr-row-text">
                 <strong>{t("settings.minimizeAction", "点最小化按钮时")}</strong>
@@ -321,6 +324,7 @@ export function SettingsScreen({
                 onChange={(value) => setWinAction("quotio.minimizeAction", value, setMinimizeAction)}
               />
             </div>
+            )}
             <div className="sr-row">
               <div className="sr-row-text">
                 <strong>{t("settings.notifications")}</strong>
