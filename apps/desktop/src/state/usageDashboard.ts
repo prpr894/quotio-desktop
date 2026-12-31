@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "../lib/tauri";
+import { AUTO_REFRESH_STORAGE_KEY, parseAutoRefreshSec } from "../lib/autoRefresh";
 import { rangeBounds, type TimeRangeKey } from "./usageRange";
 import type {
   AccountSummaryRow,
@@ -57,7 +58,21 @@ export function useUsageDashboard() {
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [filters, setFilters] = useState<UsageFilters>(EMPTY_FILTERS);
-  const [autoRefreshSec, setAutoRefreshSec] = useState(10);
+  const [autoRefreshSec, setAutoRefreshState] = useState(() => {
+    try {
+      return parseAutoRefreshSec(localStorage.getItem(AUTO_REFRESH_STORAGE_KEY));
+    } catch {
+      return parseAutoRefreshSec(null);
+    }
+  });
+  const setAutoRefreshSec = useCallback((seconds: number) => {
+    setAutoRefreshState(seconds);
+    try {
+      localStorage.setItem(AUTO_REFRESH_STORAGE_KEY, String(seconds));
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
 
   const [stats, setStats] = useState<UsageAggregate | null>(null);
   const [summary, setSummary] = useState<AccountSummaryRow[]>([]);

@@ -8,9 +8,8 @@ import { useUsageDashboard } from "../../state/usageDashboard";
 import { Select, type SelectOption } from "../Select";
 import { RefreshIcon } from "../icons";
 import { useT } from "../../i18n";
+import { AUTO_REFRESH_SECONDS } from "../../lib/autoRefresh";
 import "./dashboard.css";
-
-const AUTO_REFRESH_SECONDS = [0, 5, 10, 30, 60];
 
 type DashboardScreenProps = {
   // 从额度卡片「查看该账号用量」跳来时携带的账号邮箱(一次性,读后即清)。
